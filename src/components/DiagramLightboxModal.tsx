@@ -1,5 +1,18 @@
-import { useState, useEffect } from "react";
-import { X, Download, ZoomIn, ZoomOut, RotateCcw, Layers, ChevronLeft, ChevronRight } from "lucide-react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import {
+  X,
+  Download,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
+  Layers,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  ChevronUp,
+  Loader2,
+} from "lucide-react";
+import { downloadFile } from "@/lib/fileDownload";
 
 export interface LightboxItem {
   imageUrl: string;
@@ -33,9 +46,8 @@ export default function DiagramLightboxModal({
   imageUrl,
   description,
   highlights,
-  typeLabel = "High-Resolution Image Viewer"
+  typeLabel = "High-Resolution Image Viewer",
 }: DiagramLightboxModalProps) {
-  // Construct list of items from either items array or single props
   const itemsList: LightboxItem[] =
     items && items.length > 0
       ? items
@@ -45,30 +57,60 @@ export default function DiagramLightboxModal({
 
   const [currentIndex, setCurrentIndex] = useState<number>(initialIndex);
   const [zoomLevel, setZoomLevel] = useState<number>(1);
+  const [downloading, setDownloading] = useState<boolean>(false);
+  const [showInfo, setShowInfo] = useState<boolean>(true);
+  const [naturalSize, setNaturalSize] = useState<{ url: string; width: number; height: number } | null>(null);
+  const [viewportSize, setViewportSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
 
-  // Sync index when modal opens or initialIndex changes
+  const viewportRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (isOpen) {
       setCurrentIndex(initialIndex);
       setZoomLevel(1);
+      setShowInfo(true);
     }
   }, [isOpen, initialIndex]);
 
   const currentItem = itemsList[currentIndex] || itemsList[0];
 
-  const handleNextItem = () => {
+  // Measure the scrollable viewport cleanly so zoomed dimensions expand layout without overlapping anything
+  useEffect(() => {
+    if (!isOpen) return;
+    const el = viewportRef.current;
+    if (!el) return;
+
+    const updateSize = () => {
+      setViewportSize({
+        width: el.clientWidth,
+        height: el.clientHeight,
+      });
+    };
+
+    updateSize();
+
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(updateSize);
+      observer.observe(el);
+      return () => observer.disconnect();
+    }
+
+    window.addEventListener("resize", updateSize);
+    return () => window.removeEventListener("resize", updateSize);
+  }, [isOpen, showInfo, currentIndex]);
+
+  const handleNextItem = useCallback(() => {
     if (itemsList.length <= 1) return;
     setCurrentIndex((prev) => (prev + 1) % itemsList.length);
     setZoomLevel(1);
-  };
+  }, [itemsList.length]);
 
-  const handlePrevItem = () => {
+  const handlePrevItem = useCallback(() => {
     if (itemsList.length <= 1) return;
     setCurrentIndex((prev) => (prev - 1 + itemsList.length) % itemsList.length);
     setZoomLevel(1);
-  };
+  }, [itemsList.length]);
 
-  // Keyboard Navigation (ArrowLeft, ArrowRight, Escape)
   useEffect(() => {
     if (!isOpen) return;
 
@@ -79,30 +121,59 @@ export default function DiagramLightboxModal({
         handleNextItem();
       } else if (e.key === "Escape") {
         onClose();
+      } else if (e.key === "+" || e.key === "=") {
+        setZoomLevel((prev) => Math.min(prev + 0.5, 3));
+      } else if (e.key === "-") {
+        setZoomLevel((prev) => Math.max(prev - 0.5, 0.5));
+      } else if (e.key === "0") {
+        setZoomLevel(1);
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, itemsList.length, currentIndex]);
+  }, [isOpen, handleNextItem, handlePrevItem, onClose]);
 
   if (!isOpen || !currentItem) return null;
 
-  const handleZoomIn = () => {
-    setZoomLevel((prev) => Math.min(prev + 0.5, 3));
+  const handleZoomIn = () => setZoomLevel((prev) => Math.min(prev + 0.5, 3));
+  const handleZoomOut = () => setZoomLevel((prev) => Math.max(prev - 0.5, 0.5));
+  const handleResetZoom = () => setZoomLevel(1);
+  const toggleZoom = () => setZoomLevel((prev) => (prev === 1 ? 2 : 1));
+
+  const handleDownload = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      await downloadFile(currentItem.imageUrl, currentItem.title);
+    } finally {
+      setDownloading(false);
+    }
   };
 
-  const handleZoomOut = () => {
-    setZoomLevel((prev) => Math.max(prev - 0.5, 0.5));
-  };
+  const hasDetails = Boolean(
+    currentItem.description || (currentItem.highlights && currentItem.highlights.length > 0)
+  );
 
-  const handleResetZoom = () => {
-    setZoomLevel(1);
-  };
+  // Compute exact display size in pixels from the fitted baseline * zoomLevel
+  const activeNaturalSize =
+    naturalSize && naturalSize.url === currentItem.imageUrl ? naturalSize : null;
+  let imageStyle: React.CSSProperties | undefined;
+  if (activeNaturalSize && viewportSize.width > 0 && viewportSize.height > 0) {
+    const padding = viewportSize.width < 640 ? 24 : 48;
+    const availW = Math.max(viewportSize.width - padding, 160);
+    const availH = Math.max(viewportSize.height - padding, 160);
+    const fitScale = Math.min(availW / activeNaturalSize.width, availH / activeNaturalSize.height);
+    const displayWidth = Math.round(activeNaturalSize.width * fitScale * zoomLevel);
+    const displayHeight = Math.round(activeNaturalSize.height * fitScale * zoomLevel);
 
-  const toggleZoom = () => {
-    setZoomLevel((prev) => (prev === 1 ? 2 : 1));
-  };
+    imageStyle = {
+      width: `${displayWidth}px`,
+      height: `${displayHeight}px`,
+      maxWidth: "none",
+      maxHeight: "none",
+    };
+  }
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 md:p-6 bg-slate-950/95 backdrop-blur-2xl animate-fade-in overflow-hidden">
@@ -132,6 +203,7 @@ export default function DiagramLightboxModal({
             {/* Zoom Controls Bar */}
             <div className="flex items-center bg-slate-950 border border-white/10 rounded-xl p-1 gap-1">
               <button
+                type="button"
                 onClick={handleZoomOut}
                 disabled={zoomLevel <= 0.5}
                 className="p-1 sm:p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-30 transition-colors"
@@ -140,6 +212,7 @@ export default function DiagramLightboxModal({
                 <ZoomOut className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </button>
               <button
+                type="button"
                 onClick={toggleZoom}
                 className="px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-mono font-bold text-purple-300 hover:text-white transition-colors"
                 title="Click to toggle Zoom"
@@ -147,6 +220,7 @@ export default function DiagramLightboxModal({
                 {Math.round(zoomLevel * 100)}%
               </button>
               <button
+                type="button"
                 onClick={handleZoomIn}
                 disabled={zoomLevel >= 3}
                 className="p-1 sm:p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-30 transition-colors"
@@ -156,6 +230,7 @@ export default function DiagramLightboxModal({
               </button>
               {zoomLevel !== 1 && (
                 <button
+                  type="button"
                   onClick={handleResetZoom}
                   className="p-1 sm:p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
                   title="Reset Zoom"
@@ -166,18 +241,24 @@ export default function DiagramLightboxModal({
             </div>
 
             {/* Download Button */}
-            <a
-              href={currentItem.imageUrl}
-              download
-              className="flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-gradient-primary text-white font-bold text-xs hover:scale-105 transition-all duration-200"
+            <button
+              type="button"
+              onClick={handleDownload}
+              disabled={downloading}
+              className="flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-gradient-primary text-white font-bold text-xs hover:scale-105 disabled:opacity-70 transition-all duration-200"
               title="Download Image"
             >
-              <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Download</span>
-            </a>
+              {downloading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Download className="w-3.5 h-3.5" />
+              )}
+              <span className="hidden sm:inline">{downloading ? "Saving..." : "Download"}</span>
+            </button>
 
             {/* Close Button */}
             <button
+              type="button"
               onClick={onClose}
               className="p-1.5 sm:p-2 rounded-xl bg-slate-800 hover:bg-red-500/20 hover:text-red-400 text-white transition-colors duration-200"
               aria-label="Close Lightbox"
@@ -187,14 +268,14 @@ export default function DiagramLightboxModal({
           </div>
         </div>
 
-        {/* Modal Main Viewport with Scrollable Zoom Canvas & Next/Prev Controls */}
-        <div className="flex-1 overflow-auto p-2 sm:p-4 bg-slate-950 flex flex-col items-center justify-start relative scrollbar-thin">
-          {/* Navigation Arrows for Multiple Images */}
+        {/* Dedicated Image Viewport (isolated from description footer so zoom never overlaps text) */}
+        <div className="relative flex-1 min-h-0 bg-slate-950 flex overflow-hidden">
           {itemsList.length > 1 && (
             <>
               <button
+                type="button"
                 onClick={handlePrevItem}
-                className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-slate-950/80 backdrop-blur-md border border-white/20 text-white flex items-center justify-center hover:bg-primary hover:border-primary hover:scale-110 active:scale-95 transition-all duration-300 shadow-2xl z-20"
+                className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-slate-950/85 backdrop-blur-md border border-white/20 text-white flex items-center justify-center hover:bg-primary hover:border-primary hover:scale-110 active:scale-95 transition-all duration-300 shadow-2xl z-20"
                 aria-label="Previous Image"
                 title="Previous Image (Left Arrow)"
               >
@@ -202,8 +283,9 @@ export default function DiagramLightboxModal({
               </button>
 
               <button
+                type="button"
                 onClick={handleNextItem}
-                className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-slate-950/80 backdrop-blur-md border border-white/20 text-white flex items-center justify-center hover:bg-primary hover:border-primary hover:scale-110 active:scale-95 transition-all duration-300 shadow-2xl z-20"
+                className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-slate-950/85 backdrop-blur-md border border-white/20 text-white flex items-center justify-center hover:bg-primary hover:border-primary hover:scale-110 active:scale-95 transition-all duration-300 shadow-2xl z-20"
                 aria-label="Next Image"
                 title="Next Image (Right Arrow)"
               >
@@ -212,38 +294,87 @@ export default function DiagramLightboxModal({
             </>
           )}
 
-          <div className="w-full flex items-center justify-center min-h-full py-2">
+          <div
+            ref={viewportRef}
+            className="w-full h-full overflow-auto p-3 sm:p-6 flex scrollbar-thin"
+          >
             <div
               onClick={toggleZoom}
-              className="relative cursor-zoom-in transition-transform duration-300 ease-out origin-top flex items-center justify-center max-w-full"
-              style={{
-                transform: `scale(${zoomLevel})`,
-              }}
+              className={`m-auto shrink-0 flex items-center justify-center select-none ${
+                zoomLevel > 1 ? "cursor-zoom-out" : "cursor-zoom-in"
+              }`}
               title={zoomLevel === 1 ? "Click to Zoom In (2x)" : "Click to Fit Screen"}
             >
               <img
+                key={currentItem.imageUrl}
                 src={currentItem.imageUrl}
                 alt={currentItem.title}
-                className="max-w-full h-auto max-h-[72vh] sm:max-h-[75vh] object-contain rounded-xl shadow-2xl border border-white/10"
+                onLoad={(e) => {
+                  const img = e.currentTarget;
+                  if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                    setNaturalSize({
+                      url: currentItem.imageUrl,
+                      width: img.naturalWidth,
+                      height: img.naturalHeight,
+                    });
+                  }
+                }}
+                style={imageStyle}
+                className={`${
+                  imageStyle ? "" : "max-w-full max-h-full object-contain"
+                } rounded-xl shadow-2xl border border-white/10 transition-[width,height] duration-200 ease-out`}
               />
             </div>
           </div>
-
-          {(currentItem.description || (currentItem.highlights && currentItem.highlights.length > 0)) && (
-            <div className="w-full max-w-4xl mt-3 p-3.5 sm:p-5 rounded-2xl bg-slate-900/90 border border-white/10 space-y-2.5 shrink-0 z-10">
-              {currentItem.description && <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">{currentItem.description}</p>}
-              {currentItem.highlights && currentItem.highlights.length > 0 && (
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {currentItem.highlights.map((h, idx) => (
-                    <span key={idx} className="px-2.5 py-1 rounded-lg bg-purple-500/10 border border-purple-500/20 text-[10px] sm:text-xs font-semibold text-purple-300">
-                      ✓ {h}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
         </div>
+
+        {/* Docked Description Footer - never overlaps the zoomed image */}
+        {hasDetails && (
+          <div className="shrink-0 border-t border-white/10 bg-slate-900/95">
+            <div className="px-4 sm:px-6 py-2 flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-purple-300">
+                Diagram Notes & Description
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowInfo((prev) => !prev)}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400 hover:text-white transition-colors"
+              >
+                {showInfo ? (
+                  <>
+                    Hide <ChevronDown className="w-3.5 h-3.5" />
+                  </>
+                ) : (
+                  <>
+                    Show <ChevronUp className="w-3.5 h-3.5" />
+                  </>
+                )}
+              </button>
+            </div>
+
+            {showInfo && (
+              <div className="px-4 sm:px-6 pb-3.5 max-h-28 sm:max-h-36 overflow-y-auto space-y-2.5 scrollbar-thin">
+                {currentItem.description && (
+                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    {currentItem.description}
+                  </p>
+                )}
+                {currentItem.highlights && currentItem.highlights.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-0.5">
+                    {currentItem.highlights.map((h, idx) => (
+                      <span
+                        key={idx}
+                        className="px-2.5 py-1 rounded-lg bg-purple-500/10 border border-purple-500/20 text-[10px] sm:text-xs font-semibold text-purple-300"
+                      >
+                        ✓ {h}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

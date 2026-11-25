@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { getProjectById, ProjectDocument, ProjectDiagram, ProjectFlowStep } from "@/data/projectsData";
+import { getProjectById, ProjectDocument, ProjectDiagram, ProjectFlowStep, formatDiagramTypeLabel } from "@/data/projectsData";
+import { downloadFile } from "@/lib/fileDownload";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -55,6 +56,17 @@ const ProjectDetails = () => {
   const [selectedDoc, setSelectedDoc] = useState<ProjectDocument | null>(null);
   const [lightboxItems, setLightboxItems] = useState<LightboxItem[] | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number>(0);
+  const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
+
+  const handleDownloadAsset = async (key: string, url: string, fileName?: string) => {
+    if (downloadingKey === key) return;
+    setDownloadingKey(key);
+    try {
+      await downloadFile(url, fileName);
+    } finally {
+      setDownloadingKey(null);
+    }
+  };
 
   // Scroll to top when project ID changes
   useEffect(() => {
@@ -187,7 +199,7 @@ const ProjectDetails = () => {
       title: diag.title,
       description: diag.description,
       highlights: diag.highlights,
-      typeLabel: `${diag.type.toUpperCase()} Diagram`,
+      typeLabel: formatDiagramTypeLabel(diag.type),
     }));
     setLightboxItems(items);
     setLightboxIndex(idx);
@@ -220,7 +232,8 @@ const ProjectDetails = () => {
         <section className="pt-4 sm:pt-6 pb-6 px-4 sm:px-6 max-w-6xl mx-auto">
           <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-4">
             <Link
-              to="/"
+              to="/#projects"
+              state={{ scrollTo: "projects" }}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-white/10 text-xs font-semibold text-white/80 hover:text-white hover:border-primary/50 hover:bg-slate-800 transition-all duration-300"
             >
               <ArrowLeft className="w-3.5 h-3.5 text-primary" /> Back to All Projects
@@ -237,9 +250,19 @@ const ProjectDetails = () => {
             {project.title}
           </h1>
 
-          <p className="text-sm sm:text-lg md:text-xl text-slate-300 max-w-3xl mb-6 font-normal leading-relaxed">
+          <p className="text-sm sm:text-lg md:text-xl text-slate-300 max-w-3xl mb-5 font-normal leading-relaxed">
             {project.subtitle}
           </p>
+
+          {Boolean(project.role && project.role.trim()) && (
+            <div className="mb-6 flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-900/90 border border-primary/30 shadow-[0_0_15px_rgba(99,102,241,0.12)]">
+                <User className="w-4 h-4 text-primary shrink-0" />
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">My Role:</span>
+                <span className="text-xs sm:text-sm font-bold text-white">{project.role.trim()}</span>
+              </div>
+            </div>
+          )}
 
           {/* Action Links Bar - Fully Responsive Mobile Grid */}
           <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2.5 sm:gap-3 items-stretch sm:items-center">
@@ -471,13 +494,19 @@ const ProjectDetails = () => {
                         <Eye className="w-3.5 h-3.5" /> Preview PDF
                       </button>
 
-                      <a
-                        href={doc.fileUrl}
-                        download
-                        className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold hover:bg-emerald-400 transition-all duration-300"
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadAsset(`doc-${idx}`, doc.fileUrl, doc.title)}
+                        disabled={downloadingKey === `doc-${idx}`}
+                        className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold hover:bg-emerald-400 disabled:opacity-70 transition-all duration-300"
                       >
-                        <Download className="w-3.5 h-3.5" /> Download
-                      </a>
+                        {downloadingKey === `doc-${idx}` ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Download className="w-3.5 h-3.5" />
+                        )}
+                        {downloadingKey === `doc-${idx}` ? "Saving..." : "Download"}
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -527,7 +556,7 @@ const ProjectDetails = () => {
                     </div>
 
                     <span className="text-[10px] font-bold uppercase tracking-wider text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded border border-purple-500/20">
-                      {diag.type} Diagram
+                      {formatDiagramTypeLabel(diag.type)}
                     </span>
                     <h3 className="font-bold text-sm sm:text-base text-white mt-1 mb-2 line-clamp-1">{diag.title}</h3>
                     <p className="text-xs text-slate-300 leading-relaxed line-clamp-2">{diag.description}</p>
@@ -541,14 +570,19 @@ const ProjectDetails = () => {
                       <Eye className="w-3.5 h-3.5" /> Fullscreen PNG
                     </button>
 
-                    <a
-                      href={diag.imageUrl}
-                      download
-                      className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white transition-colors duration-200 shrink-0"
-                      title="Download Diagram PNG"
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadAsset(`diag-${idx}`, diag.imageUrl, diag.title)}
+                      disabled={downloadingKey === `diag-${idx}`}
+                      className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-70 text-white transition-colors duration-200 shrink-0"
+                      title="Download Diagram"
                     >
-                      <Download className="w-3.5 h-3.5" />
-                    </a>
+                      {downloadingKey === `diag-${idx}` ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Download className="w-3.5 h-3.5" />
+                      )}
+                    </button>
                   </div>
                 </div>
               ))}

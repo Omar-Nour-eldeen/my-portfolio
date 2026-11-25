@@ -194,6 +194,22 @@ const Projects = () => {
                           </Link>
                         </div>
 
+                        {Boolean(project.role && project.role.trim()) && (
+                          <div className="mb-2.5">
+                            <span
+                              className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold leading-snug max-w-full"
+                              style={{
+                                background: `${styles.accentColor}12`,
+                                borderColor: `${styles.accentColor}35`,
+                              }}
+                            >
+                              <Briefcase className="w-3 h-3 shrink-0" style={{ color: styles.accentColor }} />
+                              <span className="text-slate-400 font-medium">Role:</span>
+                              <span className="text-white">{project.role.trim()}</span>
+                            </span>
+                          </div>
+                        )}
+
                         <p className="text-muted-foreground mb-3 leading-snug transition-colors duration-300 text-sm">
                           {project.description}
                         </p>

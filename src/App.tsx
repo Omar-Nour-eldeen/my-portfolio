@@ -8,6 +8,7 @@ import NotFound from "./pages/NotFound";
 import LogoDemo from "./components/LogoDemo";
 import ProjectDetails from "./pages/ProjectDetails";
 import Admin from "./pages/Admin";
+import DocumentViewerPage from "./pages/DocumentViewerPage";
 import ScrollToTop from "./components/ScrollToTop";
 
 const queryClient = new QueryClient();
@@ -22,6 +23,7 @@ const App = () => (
         <Routes>
           <Route path="/" element={<Index />} />
           <Route path="/project/:id" element={<ProjectDetails />} />
+          <Route path="/document-viewer" element={<DocumentViewerPage />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/logos" element={<LogoDemo />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

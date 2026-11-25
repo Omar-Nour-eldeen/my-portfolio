@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useProjects } from "@/hooks/use-projects";
 import { supabase } from "@/integrations/supabase/client";
-import { ProjectData, ApiEndpoint, ProjectDocument, ProjectDiagram, ProjectFlowStep } from "@/data/projectsData";
+import { ProjectData, ApiEndpoint, ProjectDocument, ProjectDiagram, ProjectFlowStep, DIAGRAM_TYPE_GROUPS, formatDiagramTypeLabel } from "@/data/projectsData";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -120,6 +120,7 @@ const Admin = () => {
     imageUrl: "",
     description: "",
   });
+  const [isCustomDiagramType, setIsCustomDiagramType] = useState(false);
 
   // System Flow / Workflow Steps State
   const [flowSteps, setFlowSteps] = useState<ProjectFlowStep[]>([]);
@@ -133,6 +134,15 @@ const Admin = () => {
     if (url && !galleryImages.includes(url)) {
       setGalleryImages((prev) => [...prev, url]);
     }
+  };
+
+  const handleAddMultipleGalleryImages = (urls: string[]) => {
+    if (!urls.length) return;
+    setGalleryImages((prev) => {
+      const existing = new Set(prev);
+      const uniqueNew = urls.filter((u) => u && !existing.has(u));
+      return [...prev, ...uniqueNew];
+    });
   };
 
   const handleRemoveGalleryImage = (idx: number) => {
@@ -247,8 +257,10 @@ const Admin = () => {
   // Diagram handlers
   const handleAddDiagram = () => {
     if (!newDiagram.title || !newDiagram.imageUrl) return;
-    setDiagrams([...diagrams, { ...newDiagram }]);
+    const resolvedType = newDiagram.type.trim() || "other";
+    setDiagrams([...diagrams, { ...newDiagram, type: resolvedType }]);
     setNewDiagram({ title: "", type: "architecture", imageUrl: "", description: "" });
+    setIsCustomDiagramType(false);
   };
   const handleRemoveDiagram = (idx: number) => {
     setDiagrams(diagrams.filter((_, i) => i !== idx));
@@ -404,7 +416,7 @@ const Admin = () => {
       long_description: formData.longDescription || formData.description,
       image: mainImage,
       gallery: allGallery,
-      role: formData.role || "Fullstack Developer",
+      role: formData.role.trim(),
       duration: formData.duration || "1 Month",
       status: formData.status,
       technologies: techArray,
@@ -638,9 +650,9 @@ const Admin = () => {
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Role</label>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">Role (Optional)</label>
                     <Input
-                      placeholder="e.g. Lead Backend Architect"
+                      placeholder="e.g. Lead Backend Architect (leave blank if none)"
                       value={formData.role}
                       onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                       className="bg-slate-900 border-white/10 text-white rounded-xl text-xs"
@@ -725,9 +737,20 @@ const Admin = () => {
 
                 {/* Gallery Images Upload */}
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <Images className="w-3.5 h-3.5 text-primary" />
-                    <label className="text-[11px] font-semibold text-slate-300">Gallery / Screenshots ({galleryImages.length} uploaded)</label>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Images className="w-3.5 h-3.5 text-primary" />
+                      <label className="text-[11px] font-semibold text-slate-300">Gallery / Screenshots ({galleryImages.length} uploaded)</label>
+                    </div>
+                    {galleryImages.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setGalleryImages([])}
+                        className="text-[10px] font-semibold text-red-400 hover:text-red-300 transition-colors"
+                      >
+                        Clear All
+                      </button>
+                    )}
                   </div>
 
                   {/* Uploaded gallery thumbnails */}
@@ -771,11 +794,13 @@ const Admin = () => {
                   )}
 
                   <ImageUploader
-                    label="Add Gallery Screenshot"
+                    label="Add Gallery Screenshots (Single or Multiple)"
                     accept="image/*"
                     bucketName="project-assets"
                     folderPath="gallery"
-                    hint="Upload one at a time — multiple screenshots supported"
+                    multiple
+                    hint="Select or drag & drop multiple images at once — PNG, JPG, WebP"
+                    onMultipleUploadComplete={handleAddMultipleGalleryImages}
                     onUploadComplete={(url) => { if (url) handleAddGalleryImage(url); }}
                   />
                 </div>
@@ -925,13 +950,15 @@ const Admin = () => {
                 <h3 className="text-xs font-bold text-indigo-400 uppercase tracking-wider">6. Architecture Diagrams ({diagrams.length})</h3>
 
                 {diagrams.map((diag, idx) => (
-                  <div key={idx} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-white/5 text-xs">
-                    <div className="flex items-center gap-2">
-                      <Workflow className="w-3.5 h-3.5 text-indigo-400" />
-                      <span className="text-white font-bold">{diag.title}</span>
-                      <span className="text-slate-400 text-[10px]">({diag.imageUrl})</span>
+                  <div key={idx} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-white/5 text-xs gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Workflow className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-indigo-300 bg-indigo-500/10 border border-indigo-500/20 px-1.5 py-0.5 rounded shrink-0">
+                        {formatDiagramTypeLabel(diag.type)}
+                      </span>
+                      <span className="text-white font-bold truncate">{diag.title}</span>
                     </div>
-                    <button type="button" onClick={() => handleRemoveDiagram(idx)} className="text-red-400 hover:text-red-300 p-1">
+                    <button type="button" onClick={() => handleRemoveDiagram(idx)} className="text-red-400 hover:text-red-300 p-1 shrink-0">
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
@@ -946,16 +973,41 @@ const Admin = () => {
                       className="bg-slate-900 border-white/10 text-white rounded-xl text-xs h-9"
                     />
                     <select
-                      value={newDiagram.type}
-                      onChange={(e) => setNewDiagram({ ...newDiagram, type: e.target.value as any })}
+                      value={isCustomDiagramType ? "__custom__" : newDiagram.type}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === "__custom__") {
+                          setIsCustomDiagramType(true);
+                          setNewDiagram({ ...newDiagram, type: "" });
+                        } else {
+                          setIsCustomDiagramType(false);
+                          setNewDiagram({ ...newDiagram, type: val });
+                        }
+                      }}
                       className="h-9 px-3 rounded-xl bg-slate-900 border border-white/10 text-white text-xs font-medium focus:border-primary outline-none"
                     >
-                      <option value="architecture">Architecture</option>
-                      <option value="erd">ERD Diagram</option>
-                      <option value="sequence">Sequence Diagram</option>
-                      <option value="devops">DevOps / CI-CD</option>
+                      {DIAGRAM_TYPE_GROUPS.map((group) => (
+                        <optgroup key={group.label} label={group.label} className="bg-slate-900 text-slate-300">
+                          {group.options.map((opt) => (
+                            <option key={opt.value} value={opt.value} className="bg-slate-900 text-white">
+                              {opt.label}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                      <option value="__custom__" className="bg-slate-900 text-indigo-300">
+                        + Custom Diagram Type...
+                      </option>
                     </select>
                   </div>
+                  {isCustomDiagramType && (
+                    <Input
+                      placeholder="Enter custom diagram type (e.g. Domain Model, Sequence Auth...)"
+                      value={newDiagram.type}
+                      onChange={(e) => setNewDiagram({ ...newDiagram, type: e.target.value })}
+                      className="bg-slate-900 border-indigo-500/30 text-white rounded-xl text-xs h-9"
+                    />
+                  )}
                   <Input
                     placeholder="Diagram description (optional)"
                     value={newDiagram.description}

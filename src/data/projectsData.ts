@@ -13,9 +13,85 @@ export interface ProjectDocument {
   fileSize?: string;
 }
 
+export const DIAGRAM_TYPE_GROUPS = [
+  {
+    label: "System & Architecture",
+    options: [
+      { value: "architecture", label: "Architecture" },
+      { value: "system-context", label: "System Context" },
+      { value: "microservices", label: "Microservices Architecture" },
+      { value: "c4", label: "C4 Model" },
+      { value: "cloud", label: "Cloud Architecture" },
+      { value: "network", label: "Network Topology" },
+      { value: "deployment", label: "Deployment Diagram" },
+    ],
+  },
+  {
+    label: "UML Structural",
+    options: [
+      { value: "class", label: "Class Diagram" },
+      { value: "object", label: "Object Diagram" },
+      { value: "component", label: "Component Diagram" },
+      { value: "package", label: "Package Diagram" },
+      { value: "composite-structure", label: "Composite Structure Diagram" },
+      { value: "profile", label: "Profile Diagram" },
+    ],
+  },
+  {
+    label: "UML Behavioral",
+    options: [
+      { value: "use-case", label: "Use Case Diagram" },
+      { value: "sequence", label: "Sequence Diagram" },
+      { value: "activity", label: "Activity Diagram" },
+      { value: "state-machine", label: "State Machine Diagram" },
+      { value: "communication", label: "Communication Diagram" },
+      { value: "interaction-overview", label: "Interaction Overview Diagram" },
+      { value: "timing", label: "Timing Diagram" },
+    ],
+  },
+  {
+    label: "Data & Process Modeling",
+    options: [
+      { value: "erd", label: "ERD Diagram" },
+      { value: "schema", label: "Database Schema" },
+      { value: "dfd", label: "Data Flow Diagram (DFD)" },
+      { value: "flowchart", label: "Flowchart" },
+      { value: "bpmn", label: "BPMN / Business Process" },
+    ],
+  },
+  {
+    label: "DevOps, API & Security",
+    options: [
+      { value: "devops", label: "DevOps / CI-CD" },
+      { value: "api-flow", label: "API / Request Flow" },
+      { value: "auth-flow", label: "Auth / Security Flow" },
+      { value: "user-flow", label: "User Flow / UX" },
+      { value: "wireframe", label: "Wireframe / UI Flow" },
+      { value: "other", label: "Other Diagram" },
+    ],
+  },
+] as const;
+
+export const DIAGRAM_TYPE_LABELS: Record<string, string> = Object.fromEntries(
+  DIAGRAM_TYPE_GROUPS.flatMap((group) => group.options.map((opt) => [opt.value, opt.label]))
+);
+
+export function formatDiagramTypeLabel(type: string): string {
+  if (!type) return "Diagram";
+  const mapped = DIAGRAM_TYPE_LABELS[type];
+  if (mapped) {
+    return mapped.toLowerCase().includes("diagram") ? mapped : `${mapped} Diagram`;
+  }
+  const formatted = type
+    .replace(/[-_]+/g, " ")
+    .replace(/\b\w/g, (ch) => ch.toUpperCase())
+    .trim();
+  return formatted.toLowerCase().includes("diagram") ? formatted : `${formatted} Diagram`;
+}
+
 export interface ProjectDiagram {
   title: string;
-  type: "architecture" | "erd" | "sequence" | "devops";
+  type: string;
   imageUrl: string;
   description: string;
   highlights?: string[];
