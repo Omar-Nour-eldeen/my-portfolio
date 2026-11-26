@@ -268,6 +268,30 @@ const WorkExperience = () => {
       logoType: "rocket"
     },
     {
+      position: "Artificial Intelligence (HCIA-AI V4.0)",
+      company: "Huawei ICT Academy",
+      period: "Sep 14 – Oct 5, 2026",
+      description: "Completed Huawei ICT Academy Artificial Intelligence training programs, passing both the Overview of AI and HCIA-AI V4.0 courses and assessments.",
+      technologies: ["Artificial Intelligence", "Machine Learning", "Deep Learning", "Neural Networks", "Python", "AI Fundamentals"],
+      achievements: [
+        "Successfully completed the Overview of AI study and exam (Sep 9, 2026)",
+        "Successfully completed the HCIA-AI V4.0 Course study and exam (Sep 28, 2026)"
+      ],
+      certificates: [
+        {
+          title: "HCIA-AI V4.0 Course Certificate",
+          image: "/Huawei Certificate/HCIA-AI V4.0 Course.png",
+          pdf: "/Huawei Certificate/HCIA-AI V4.0 Course.png"
+        },
+        {
+          title: "Overview of AI Certificate",
+          image: "/Huawei Certificate/Overview of AI.png",
+          pdf: "/Huawei Certificate/Overview of AI.png"
+        }
+      ],
+      logo: "/Huawei-Logo.png"
+    },
+    {
       position: "Fullstack .NET Web Development Trainee",
       company: "Digital Egypt Pioneers Initiative (DEPI)",
       period: "Jun 2025 – Dec 2025",
