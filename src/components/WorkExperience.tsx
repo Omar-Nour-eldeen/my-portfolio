@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, MapPin, Building, ChevronRight, Award, ExternalLink, Loader2 } from "lucide-react";
+import { Calendar, MapPin, Building, ChevronRight, ExternalLink, Rocket, Github, Globe, Briefcase } from "lucide-react";
 import { useIntersectionObserver } from "@/hooks/use-intersection-observer";
 
 interface Certificate {
@@ -12,13 +12,18 @@ interface Certificate {
 interface ExperienceItem {
   position: string;
   company: string;
+  role?: string;
+  badgeLabel?: string;
   period?: string;
   location?: string;
   description: string;
   technologies: string[];
   achievements: string[];
   certificates?: Certificate[];
+  liveUrl?: string;
+  githubUrl?: string;
   logo?: string;
+  logoType?: "building" | "rocket";
 }
 
 const ExperienceCard = ({ item }: { item: ExperienceItem }) => {
@@ -51,6 +56,10 @@ const ExperienceCard = ({ item }: { item: ExperienceItem }) => {
                       className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-105"
                       onError={() => setLogoError(true)}
                     />
+                  ) : item.logoType === "rocket" ? (
+                    <div className="w-full h-full bg-gradient-to-br from-slate-950 via-indigo-950 to-purple-950 flex items-center justify-center">
+                      <Rocket className="w-9 h-9 text-primary group-hover:scale-110 transition-transform duration-300" />
+                    </div>
                   ) : (
                     <Building className="w-9 h-9 text-primary" />
                   )}
@@ -59,12 +68,29 @@ const ExperienceCard = ({ item }: { item: ExperienceItem }) => {
 
               {/* Content Section */}
               <div className="flex-1">
-                <h3 className="text-xl md:text-2xl font-bold mb-2 text-foreground group-hover:text-accent hover:scale-[1.01] origin-left transition-all duration-300">
-                  {item.position}
-                </h3>
+                <div className="flex flex-wrap items-center gap-2.5 mb-2">
+                  <h3 className="text-xl md:text-2xl font-bold text-foreground group-hover:text-accent hover:scale-[1.01] origin-left transition-all duration-300">
+                    {item.position}
+                  </h3>
+                  {item.badgeLabel && (
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                      {item.badgeLabel}
+                    </span>
+                  )}
+                </div>
                 <p className="text-lg font-semibold text-primary mb-3">
                   {item.company}
                 </p>
+
+                {item.role && item.role.trim() && (
+                  <div className="mb-3">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-primary/10 border border-primary/30 text-xs font-semibold">
+                      <Briefcase className="w-3.5 h-3.5 text-primary shrink-0" />
+                      <span className="text-slate-400">Role:</span>
+                      <span className="text-white font-bold">{item.role.trim()}</span>
+                    </span>
+                  </div>
+                )}
 
                 {(item.period || item.location) && (
                   <div className="flex flex-wrap items-center gap-4 text-muted-foreground mb-4">
@@ -119,6 +145,36 @@ const ExperienceCard = ({ item }: { item: ExperienceItem }) => {
                   </ul>
                 </div>
 
+                {/* Project / Demo Links */}
+                {(item.liveUrl || item.githubUrl) && (
+                  <div className="mb-5 flex flex-wrap gap-2.5">
+                    {item.liveUrl && (
+                      <a
+                        href={item.liveUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-slate-950/90 border border-emerald-500/40 hover:border-emerald-400 hover:bg-emerald-500/15 hover:text-emerald-300 transition-all duration-300"
+                      >
+                        <Globe className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>Live Demo (PyroScope)</span>
+                        <ExternalLink className="w-3 h-3 opacity-75" />
+                      </a>
+                    )}
+                    {item.githubUrl && (
+                      <a
+                        href={item.githubUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-slate-950/90 border border-purple-500/40 hover:border-purple-400 hover:bg-purple-500/15 hover:text-purple-300 transition-all duration-300"
+                      >
+                        <Github className="w-3.5 h-3.5 text-purple-400" />
+                        <span>GitHub Repository</span>
+                        <ExternalLink className="w-3 h-3 opacity-75" />
+                      </a>
+                    )}
+                  </div>
+                )}
+
                 {/* Certificates */}
                 {item.certificates && item.certificates.length > 0 && (
                   <div className="mt-6">
@@ -165,7 +221,7 @@ const ExperienceCard = ({ item }: { item: ExperienceItem }) => {
 
 const WorkExperience = () => {
   const { ref: experienceRef, isIntersecting } = useIntersectionObserver({
-    threshold: 0.2,
+    threshold: 0.05,
     rootMargin: '-50px'
   });
 
@@ -184,6 +240,32 @@ const WorkExperience = () => {
         "Delivered projects within agreed timelines"
       ],
       logo: "/freelance-logo.png"
+    },
+    {
+      position: "NASA Hackathon (Team name : Not Found)",
+      company: "NASA Space Apps Challenge Cairo 2026",
+      role: "Back End Developer ( Virtual )",
+      badgeLabel: "Hackathon • Challenge",
+      period: "Nov 14–15, 2026",
+      location: "Cairo, Egypt (El Sewedy University)",
+      description: "Participated virtually in the 2026 NASA Space Apps Challenge (Cairo edition hosted at El Sewedy University) as the Backend Developer for Team Not Found. Built the backend services for PyroScope, a platform harmonizing NASA MODIS and VIIRS active fire satellite data into unified analytics, interactive maps, and fire activity calendars.",
+      technologies: ["Python", "Flask", "DuckDB", "AI / ML (Python)", "React", "REST APIs"],
+      achievements: [
+        "Engineered the Flask & DuckDB REST API backend to process and harmonize MODIS and VIIRS active fire satellite datasets",
+        "Integrated Python AI modeling outputs with the React frontend dashboard and analytics endpoints",
+        "Delivered a live deployed application (PyroScope) during the hackathon and earned the Galactic Problem Solver certificate"
+      ],
+      liveUrl: "https://pyroscope-nasa.vercel.app",
+      githubUrl: "https://github.com/Omar-Nour-eldeen/Nasa-Hackathon",
+      certificates: [
+        {
+          title: "NASA Space Apps Challenge – Galactic Problem Solver",
+          image: "/Nasa-Hackathon Certificate/certificate_omar_nour_2026__n_a_s_a__space__apps__challenge.png",
+          pdf: "/Nasa-Hackathon Certificate/NASA Space Apps Challenge.pdf"
+        }
+      ],
+      logo: "/nasa_logo.png",
+      logoType: "rocket"
     },
     {
       position: "Fullstack .NET Web Development Trainee",
@@ -242,7 +324,7 @@ const WorkExperience = () => {
           <h2 className="text-4xl md:text-5xl font-bold mb-6 hover:scale-105 transition-transform duration-300">Internships & Work Experience</h2>
           <div className="w-20 h-1 bg-gradient-primary mx-auto rounded-full hover:w-24 transition-all duration-300" />
           <p className="text-xl text-muted-foreground mt-6 max-w-2xl mx-auto hover:text-foreground transition-colors duration-300">
-            My professional journey and career milestones
+            My professional journey, hackathon milestones, and certifications
           </p>
         </div>
 
